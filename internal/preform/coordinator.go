@@ -38,21 +38,21 @@ func (c *Coordinator) Claim(runID, lineID, preformID string, generation uint64) 
 	if runID == "" || lineID == "" || preformID == "" || generation == 0 {
 		return Lease{}, errors.New("loader claim identity is incomplete")
 	}
-	c.mu.Lock()
-	if c.owner != nil {
-		if c.owner.RunID == runID && c.owner.PreformGeneration == generation {
-			owner := *c.owner
-			c.mu.Unlock()
-			return owner, nil
-		}
-		ownerRunID := c.owner.RunID
-		c.mu.Unlock()
-		return Lease{}, fmt.Errorf("loader owned by run %s", ownerRunID)
-	}
-	c.mu.Unlock()
-	time.Sleep(5 * time.Millisecond)
+	// The shared manipulator can be driven by a single run at a time, so the
+	// check-and-acquire must happen inside one critical section. Releasing the
+	// lock between observing an empty owner and installing the lease lets two
+	// lines that start loading concurrently both pass the check and both claim
+	// ownership, leaving the manipulator with two target positions and both
+	// runs reporting "loader acquired". Holding the lock for the whole claim
+	// guarantees the second line sees the first line's lease and waits.
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.owner != nil {
+		if c.owner.RunID == runID && c.owner.PreformGeneration == generation {
+			return *c.owner, nil
+		}
+		return Lease{}, fmt.Errorf("loader owned by run %s", c.owner.RunID)
+	}
 	c.fencing++
 	lease := Lease{
 		ID:                uuid.NewString(),
