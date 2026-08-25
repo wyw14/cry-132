@@ -125,6 +125,10 @@ func Open(config Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Wire the traction-wheel and diameter-loop status ports into the spool
+	// changeover so the handover proof records the actual status of both.
+	spoolCoordinator.SetCapstanStatus(&capstanStatusPort{capstan: capstanController})
+	spoolCoordinator.SetDiameterLoop(&diameterLoopPort{diameter: diameterCoordinator})
 	runtime := &Runtime{
 		store:      store,
 		runs:       runs,

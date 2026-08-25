@@ -53,14 +53,24 @@ type Incident struct {
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
 }
 
+// SpoolProof is the durable shift-change record for a take-up handover. It
+// must state the actual status of the three draw-line subsystems that share
+// responsibility for fiber tension at the instant of changeover:
+//   - the take-up changeover itself (SpoolID, PreviousID, ClampClosed, TensionTaken),
+//   - the traction capstan (CapstanEpoch, CapstanStable),
+//   - the diameter-and-tension closed loop (DiameterStable, ClosedLoopTension).
 type SpoolProof struct {
-	ProofID      string    `json:"proof_id"`
-	RunID        string    `json:"run_id"`
-	SpoolID      string    `json:"spool_id"`
-	PreviousID   string    `json:"previous_id"`
-	ClampClosed  bool      `json:"clamp_closed"`
-	TensionTaken bool      `json:"tension_taken"`
-	RecordedAt   time.Time `json:"recorded_at"`
+	ProofID           string    `json:"proof_id"`
+	RunID             string    `json:"run_id"`
+	SpoolID           string    `json:"spool_id"`
+	PreviousID        string    `json:"previous_id"`
+	ClampClosed       bool      `json:"clamp_closed"`
+	TensionTaken      bool      `json:"tension_taken"`
+	CapstanEpoch      uint64    `json:"capstan_epoch"`
+	CapstanStable     bool      `json:"capstan_stable"`
+	DiameterStable    bool      `json:"diameter_stable"`
+	ClosedLoopTension float64   `json:"closed_loop_tension"`
+	RecordedAt        time.Time `json:"recorded_at"`
 }
 
 func (o Operation) Validate() error {
@@ -93,6 +103,15 @@ func (p SpoolProof) Validate() error {
 	}
 	if !p.ClampClosed || !p.TensionTaken {
 		return errors.New("spool proof is not complete")
+	}
+	// The shift record must carry the actual status of all three subsystems
+	// that share fiber tension at changeover. Missing any leaves the next
+	// shift unable to confirm the closed loop was intact.
+	if p.CapstanEpoch == 0 {
+		return errors.New("spool proof is missing capstan status")
+	}
+	if p.ClosedLoopTension <= 0 {
+		return errors.New("spool proof is missing closed-loop tension")
 	}
 	return nil
 }

@@ -72,6 +72,16 @@ func (h *Hardware) Snapshot() []AxisState {
 	return result
 }
 
+// Axis returns a copy of the current axis state without mutating it, so
+// callers can verify preconditions (for example that the old take-up path is
+// fixed and carrying stable tension) before driving a changeover.
+func (h *Hardware) Axis(axisID string) (AxisState, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	axis, ok := h.axes[axisID]
+	return axis, ok
+}
+
 func (h *Hardware) Restore(states []AxisState) error {
 	axes := make(map[string]AxisState, len(states))
 	for _, axis := range states {
