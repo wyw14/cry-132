@@ -17,6 +17,7 @@ func (c *Coordinator) Cancel(runID string) (State, error) {
 		return State{}, errors.New("draw run is not active")
 	}
 	cancel()
+	c.furnace.StopRamp()
 	c.capstan.Stop(runID)
 	state, ok := c.book.get(runID)
 	if !ok {

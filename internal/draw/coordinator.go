@@ -58,10 +58,10 @@ func (c *Coordinator) Start(parent context.Context, runID string, drawEpoch, com
 		c.mu.Unlock()
 		return State{}, errors.New("draw run is already active")
 	}
-	_, cancel := context.WithCancel(parent)
+	ctx, cancel := context.WithCancel(parent)
 	c.cancels[runID] = cancel
 	c.mu.Unlock()
-	rampID, err := c.furnace.StartRamp(context.Background(), temperature, 25, 5*time.Millisecond)
+	rampID, err := c.furnace.StartRamp(ctx, temperature, 25, 5*time.Millisecond)
 	if err != nil {
 		c.removeCancel(runID)
 		return State{}, fmt.Errorf("start furnace ramp: %w", err)
