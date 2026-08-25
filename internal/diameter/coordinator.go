@@ -39,6 +39,10 @@ func (c *Coordinator) Ingest(sample model.DiameterSample) (RunWindow, error) {
 		if !sample.ObservedAt.After(last.ObservedAt) {
 			return RunWindow{}, errors.New("diameter samples must be strictly ordered")
 		}
+		if sample.ObservedAt.Sub(last.ObservedAt) > c.policy.MaximumGap {
+			window.Samples = nil
+			window.Stable = false
+		}
 	}
 	if math.Abs(sample.Microns-c.policy.Nominal) > c.policy.Tolerance {
 		window.Samples = nil
