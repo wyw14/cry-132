@@ -64,14 +64,19 @@ func (c *Coordinator) Handover(ctx context.Context, runID, oldAxisID, newAxisID 
 		TensionTaken: true,
 		RecordedAt:   c.now().UTC(),
 	}
+	// The proof is the durable handover commit point: it records that the new
+	// spool is clamped and has taken tension. It must be persisted BEFORE the
+	// run is rebound or any axis is started, otherwise a crash after AssignSpool
+	// (or after the new axis starts spinning) but before the proof is durable
+	// leaves a running spool whose ownership cannot be verified on recovery.
+	if err := c.proofs.PersistSpoolProof(ctx, proof); err != nil {
+		return model.SpoolProof{}, fmt.Errorf("persist spool handover proof: %w", err)
+	}
 	if _, err := c.runs.AssignSpool(runID, newAxisID); err != nil {
 		return model.SpoolProof{}, fmt.Errorf("assign new spool to run: %w", err)
 	}
 	if _, err := c.hardware.Start(newAxisID); err != nil {
 		return model.SpoolProof{}, fmt.Errorf("start new spool: %w", err)
-	}
-	if err := c.proofs.PersistSpoolProof(ctx, proof); err != nil {
-		return model.SpoolProof{}, fmt.Errorf("persist spool handover proof: %w", err)
 	}
 	if _, err := c.hardware.Stop(oldAxisID); err != nil {
 		return model.SpoolProof{}, fmt.Errorf("stop old spool: %w", err)

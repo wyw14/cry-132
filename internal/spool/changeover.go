@@ -35,6 +35,9 @@ func (s *JournalProofStore) PersistSpoolProof(ctx context.Context, proof model.S
 	if _, err := s.store.Append("spool.handover_proved", proof.RunID, proof); err != nil {
 		return fmt.Errorf("append spool proof: %w", err)
 	}
+	if err := s.store.WriteSnapshot("spool-"+proof.RunID, proof); err != nil {
+		return fmt.Errorf("write spool proof snapshot: %w", err)
+	}
 	return nil
 }
 
